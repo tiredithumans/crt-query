@@ -13,7 +13,14 @@ yanked = "deny"
 # buries the signal actually worth acting on — an unmaintained crate WE chose.
 # Vulnerabilities are unaffected: those still fail on any crate in the graph.
 unmaintained = "workspace"
-ignore = []
+# RUSTSEC-2026-0543: chrono is unmaintained upstream and the advisory covers
+# every release, so there is no version to upgrade to. It is a direct
+# dependency (date handling for `expiring`) and also arrives through
+# tokio-postgres's `with-chrono-0_4`, so leaving the graph means migrating
+# the date stack — tokio-postgres offers `with-jiff-1` — not bumping a pin.
+# Drop this ignore when that migration lands or the advisory is withdrawn.
+# Keep in sync with .cargo/audit.toml.
+ignore = ["RUSTSEC-2026-0543"]
 
 [licenses]
 version = 2
