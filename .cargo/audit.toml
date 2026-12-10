@@ -1,7 +1,15 @@
 # cargo-audit configuration (read by `just audit` and the CI audit job).
 # Keep the ignore list in sync with the [advisories] ignore list in deny.toml.
 [advisories]
-# No advisories are currently tolerated. Every entry added here must carry the
-# advisory id, why it is unreachable or unavoidable in this project, and the
-# condition under which the ignore gets dropped again.
-ignore = []
+# Every entry added here must carry the advisory id, why it is unreachable or
+# unavoidable in this project, and the condition under which the ignore gets
+# dropped again.
+#
+# RUSTSEC-2026-0543 (chrono is unmaintained): covers every release, so there
+# is no upgrade path. chrono is used directly for `expiring`'s date handling
+# and also arrives through tokio-postgres's `with-chrono-0_4`; leaving the
+# graph means migrating the date stack, tracked separately. Drop this entry
+# when that migration lands or the advisory is withdrawn. cargo-audit does not
+# fail on it (unmaintained is warning-only) — the entry is here so this list
+# stays in sync with deny.toml, where it does fail.
+ignore = ["RUSTSEC-2026-0543"]

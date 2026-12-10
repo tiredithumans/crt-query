@@ -17,7 +17,7 @@ documentation = "https://github.com/tiredithumans/crt-query#readme"
 publish = false
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 # Default features off: `wasmbind` only matters on a wasm32 target this tool is
 # never built for, and `oldtime` no longer does anything. `now` (which brings in
 # `std`, and with it `alloc`) covers `Utc::now`, formatting and
@@ -28,20 +28,20 @@ anyhow = "1.0.104"
 # stay; and wasm-bindgen and js-sys stay in the lockfile, because
 # iana-time-zone and whoami (through web-sys) still name them for wasm32. What
 # goes is chrono asking for them itself.
-chrono = { version = "0.4.45", default-features = false, features = ["now", "serde"] }
+chrono = { version = "0.4.46", default-features = false, features = ["now", "serde"] }
 # `wrap_help` fits help text to the terminal. Without it clap prints each
 # paragraph as one line, some over 300 characters, and the terminal's own
 # wrap restarts them at column 0, under the flag names.
-clap = { version = "4.6.7", features = ["derive", "wrap_help"] }
-clap_complete = "4.6.11"
+clap = { version = "4.6.10", features = ["derive", "wrap_help"] }
+clap_complete = "4.6.12"
 comfy-table = "8.0.1"
 csv = "1.4.0"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 # One connection, one spawned driver task: the current-thread runtime is the
 # whole requirement, so the multi-threaded worker pool is not pulled in.
 tokio = { version = "1.54.1", features = ["rt", "macros", "time"] }
-tokio-postgres = { version = "0.7.18", features = ["with-chrono-0_4"] }
+tokio-postgres = { version = "0.7.19", features = ["with-chrono-0_4"] }
 # The config file is only ever read, through `toml::from_str` into a serde
 # struct, so the default `display` feature (and the toml_writer crate behind
 # it) is left out. `std` is left out too, and that is load-bearing rather than
@@ -49,7 +49,7 @@ tokio-postgres = { version = "0.7.18", features = ["with-chrono-0_4"] }
 # conversion, yet its weak `toml_writer?/std` and `indexmap?/std` entries were
 # enough to keep toml_writer, indexmap, hashbrown and equivalent in Cargo.lock
 # with `display` already off. Adding `std` back brings them back.
-toml = { version = "1.2.1", default-features = false, features = ["parse", "serde"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde"] }
 # Named directly only for `whoami::username`, the account tokio-postgres falls
 # back to when a db_url names no user; see `cache_identity` in src/db.rs. The
 # crate is already in the tree through tokio-postgres, at this version.
