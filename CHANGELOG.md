@@ -11,6 +11,12 @@ extracted from the matching section. No `v` prefix, ASCII hyphen.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-10
+
+### Changed
+
+- Updated dependencies; no behaviour change. (#72, #78)
+
 ## [0.7.0] - 2026-11-10
 
 ### Added
@@ -299,7 +305,8 @@ Initial release.
 - Connection overrides: `--host`, `--port`, `--dbname`, `--user` and
   `--db-url`.
 
-[Unreleased]: https://github.com/tiredithumans/crt-query/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/tiredithumans/crt-query/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/tiredithumans/crt-query/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/tiredithumans/crt-query/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/tiredithumans/crt-query/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/tiredithumans/crt-query/compare/v0.5.2...v0.6.0
