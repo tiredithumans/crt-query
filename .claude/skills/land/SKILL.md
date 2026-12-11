@@ -1,10 +1,10 @@
 ---
-name: ship
-description: Land the current working-tree changes on main — branch, conventional commits, push, PR, wait on CI, merge, branch cleanup. Use when the user says "ship", "ship this/it", "land this", or asks for the full commit → PR → merge flow.
+name: land
+description: Land the current working-tree changes on main — branch, conventional commits, push, PR, wait on CI, merge, branch cleanup. Use when the user says "land it", "land this", "ship it" or "ship this" (the built-in /ship is a different command), or asks for the full commit → PR → merge flow.
 argument-hint: "[optional scope hint or PR title]"
 ---
 
-# Ship — commit → push → PR → merge → cleanup
+# Land — commit → push → PR → merge → cleanup
 
 Land the current changes on `main` using this repo's flow, end to end, without stopping to ask
 between steps. Treat any arguments as guidance (what to include, a scope hint, or the PR title).
@@ -14,7 +14,7 @@ if a gate fails.
 ## 0. Preflight
 
 - `git status --short` and `git log origin/main..HEAD --oneline`. Nothing to commit **and** nothing
-  unpushed → report "nothing to ship" and stop.
+  unpushed → report "nothing to land" and stop.
 - **Gate check:** if anything under `src/`, `Cargo.toml` or `Cargo.lock` changed, run `just verify`
   (fmt-check · lint · test · msrv · lint-scripts · doc — every offline CI gate) and stop on
   failure. If dependencies changed, run `just verify-full` instead: it adds `audit` and `deny`, the
@@ -59,7 +59,15 @@ Body follows `.github/PULL_REQUEST_TEMPLATE.md`: `## Summary` (what + why, bulle
 - Before merging, check `gh pr list --base <branch>`: deleting a branch another open PR is based on
   **closes** that PR. If anything is stacked on it, merge without `--delete-branch`.
 - `gh pr merge <num> --squash --delete-branch`
-- `git fetch --prune`, then confirm `git status` is clean on the updated `main`.
+- Update and tidy:
+  `git fetch --prune`, then `git worktree prune`, then confirm `git status` is clean on the updated
+  `main`.
+- Delete the local branches the merge orphaned: `git branch -d <name>` for each branch that
+  `git branch -vv` marks `: gone]`. `-d` refuses unmerged work; leave those branches alone and
+  list them in the report. This repo squash-merges, so `-d` also refuses a branch whose PR did
+  merge (the squash commit is not the branch's own commits). Only when
+  `gh pr view <branch> --json state` reports `MERGED` may that branch go with `-D`; for anything
+  else, `-D` is not an option.
 - Report the PR URL and the merge commit.
 
 ## Failure handling
