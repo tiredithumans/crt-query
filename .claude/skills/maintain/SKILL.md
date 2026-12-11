@@ -220,7 +220,7 @@ release gets exactly the one line CONTRIBUTING.md allows, under `### Changed`:
 ```
 
 ending in the PR numbers of the dependency PRs since the tag
-(`git log <tag>..origin/main --format=%s --grep='^chore(deps)'`), Dependabot's
+(`git log <tag>..origin/main --format=%s --grep='^chore(deps)' --grep='^deps:'`), Dependabot's
 included. Nothing under `packaging/` changes: the Homebrew formula is generated
 by the `tap` job from the published `SHA256SUMS`, and it runs the **released**
 binary at install time, so a run that only moved dependencies has nothing to
