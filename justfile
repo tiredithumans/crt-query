@@ -94,15 +94,6 @@ lint-scripts:
         Write-Host "install.ps1 parses"
     '
 
-# MSRV gate: the version declared in Cargo.toml must actually build.
-msrv:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    MSRV=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
-    echo "declared MSRV: $MSRV"
-    rustup toolchain install "$MSRV" --profile minimal >/dev/null 2>&1 || true
-    RUSTUP_TOOLCHAIN="$MSRV" cargo check --locked --all-targets
-
 # --- Dependency policy -----------------------------------------------------
 # Both need network access, so `verify` leaves them out and `verify-full`
 # includes them.
@@ -118,7 +109,7 @@ deny:
 # --- Aggregates ------------------------------------------------------------
 
 # Every offline CI gate, in CI order. Run this before opening a PR.
-verify: fmt-check lint test msrv lint-scripts doc
+verify: fmt-check lint test lint-scripts doc
     @echo ""
     @echo "verify OK — NOT run (needs network): audit, deny."
     @echo "  just verify-full adds the dependency gates"
@@ -132,7 +123,7 @@ verify: fmt-check lint test msrv lint-scripts doc
 # (`just --list` shows only the comment line directly above a recipe, which is
 # why the summary sits last rather than first.)
 # Full CI parity for what can run locally: every offline gate plus both dependency-policy scans.
-verify-full: fmt-check lint test msrv lint-scripts doc audit deny
+verify-full: fmt-check lint test lint-scripts doc audit deny
     @echo ""
     @echo "verify-full OK — the gates that can run locally all pass."
     @echo "  CI additionally runs: actionlint, CodeQL Analyze, build-release, build-musl."

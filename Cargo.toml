@@ -2,7 +2,7 @@
 name = "crt-query"
 version = "0.7.1"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.100.1"
 description = "Query crt.sh certificate-transparency data directly from its public PostgreSQL database"
 license = "MIT OR Apache-2.0"
 readme = "README.md"

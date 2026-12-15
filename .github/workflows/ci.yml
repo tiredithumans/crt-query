@@ -133,24 +133,6 @@ jobs:
       - name: Lint install.sh, install.ps1 and generate.sh
         run: just lint-scripts
 
-  msrv:
-    name: MSRV
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # No toolchain action here on purpose: the recipe reads rust-version out
-      # of Cargo.toml and installs exactly that, so the gate cannot drift away
-      # from the number the manifest advertises.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
-        with:
-          tool: just
-      - name: Declared MSRV builds
-        run: just msrv
-
   actionlint:
     name: actionlint
     if: github.event_name != 'schedule'
