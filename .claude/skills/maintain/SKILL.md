@@ -128,18 +128,20 @@ stopped it:
   the comment above `toml` in `Cargo.toml` explains that the feature set is
   trimmed to keep them out, so a refresh that returns them means a feature
   default changed upstream. List it for the owner;
-- a moved crate whose own `rust-version` is above `Cargo.toml`'s. The MSRV gate
-  will show it, and §2's gate step handles it the same way.
+- a moved crate whose own `rust-version` is above `Cargo.toml`'s. Cargo refuses
+  to build it, and §2's gate step handles it the same way.
 
 **Toolchain — the first refresh of a month.** First means no
 `^chore(deps): refresh lockfile` commit on `origin/main` since the first of
 this month. Take the newest stable release at least 14 days old (`date` and
 `[pkg.rust] version` in
 `https://static.rust-lang.org/dist/channel-rust-stable.toml`). Newer than
-`rust-toolchain.toml`: the version is pinned in four files, and all four move
+`rust-toolchain.toml`: the version is named in six files, and all six move
 together as one commit `chore(deps): bump toolchain to <version>`:
 
 - `rust-toolchain.toml` (`channel`);
+- `Cargo.toml` (`rust-version`) and `README.md` (the badge and the Build
+  section), which `tests/docs.rs` holds to the pinned version;
 - `.github/workflows/ci.yml`, `codeql.yml` and `release.yml`: each carries the
   `dtolnay/rust-toolchain@<sha> # <version>` line **and** the `toolchain:`
   input under it.
@@ -153,24 +155,19 @@ git grep -n -F '<old version>' -- ':!Cargo.lock' ':!CHANGELOG.md'
 ```
 
 prints nothing. (The same command with the old version is how the pin list is
-rediscovered if a fifth place ever appears.)
+rediscovered if a seventh place ever appears.)
 
-A toolchain move does not touch the MSRV: `rust-version` in `Cargo.toml` (and
-the README badge, which `tests/docs.rs` pins to it) stays as it is, and
-`just msrv` keeps building with the declared one. This run never raises
-`rust-version`. If the new toolchain forces it (a lint fix that needs newer
-std, a dependency that now needs more), put the toolchain move back, keep the
-rest, and list "MSRV raise wanted" under "Needs you": that is the owner's call.
+Only the pinned toolchain is supported: there is no older minimum to keep
+building. `rust-version` moves only with the pin.
 
-**Gate.** `just verify-full`: fmt-check, lint, test, msrv, lint-scripts, doc,
+**Gate.** `just verify-full`: fmt-check, lint, test, lint-scripts, doc,
 audit, deny. CI additionally runs actionlint, CodeQL and the release-profile
 and musl builds; those are required checks on the PR, and its test plan says so.
 Nothing in the gate contacts crt.sh.
 
 A red result gets two attempts at a mechanical fix (a renamed API, a new
 clippy lint), each its own commit. Still red: put the entry that broke it back
-with the `--precise` command, list it, and gate again. A red `just msrv` with
-the toolchain move reverted is the MSRV case above.
+with the `--precise` command, list it, and gate again.
 
 Nothing moved: no branch and no PR.
 
@@ -239,8 +236,8 @@ gh issue edit <n> --body-file <file>
 - the date and `main`'s commit;
 - **Needs you** — only what the owner must act on, one line each with what to
   say or click: a draft waiting ("publish vX.Y.Z", after the `release` skill's
-  §7 checks), a red `main`, an advisory with no fix, a stopped entry, an MSRV
-  raise, a missing tool, a logged-out `gh`;
+  §7 checks), a red `main`, an advisory with no fix, a stopped entry,
+  a missing tool, a logged-out `gh`;
 - **Release** — drafted, due or not, and why;
 - **Landed**, **Held and why**, **Left open**.
 
@@ -256,7 +253,8 @@ run happened.
 - `--admin`, a force-push, a merge of a red or pending branch, `git branch -D`
   on a branch whose PR `gh pr view <branch> --json state` does not report
   `MERGED`.
-- A `Cargo.toml` requirement edit, a `rust-version` change, a new `deny.toml`
+- A `Cargo.toml` requirement edit, a `rust-version` change outside the
+  toolchain move, a new `deny.toml`
   or `.cargo/audit.toml` ignore, a major version, a relaxed TLS ban.
 - Anything under `packaging/`, `install.sh` or `install.ps1`.
 - Contacting crt.sh: no `just run`, no running the built binary.

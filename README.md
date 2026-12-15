@@ -5,7 +5,7 @@
 
 [![CI](https://github.com/tiredithumans/crt-query/actions/workflows/ci.yml/badge.svg)](https://github.com/tiredithumans/crt-query/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
-[![Rust](https://img.shields.io/badge/rust-1.98-orange.svg)](./rust-toolchain.toml)
+[![Rust](https://img.shields.io/badge/rust-1.100.1-orange.svg)](./rust-toolchain.toml)
 
 Three questions from the command line: what certificates exist for a name, what
 is inside one certificate, and what is about to expire. Output is a table, JSON,
@@ -493,13 +493,13 @@ website, where `%` lists everything.
 
 ## Build
 
-Requires Rust 1.98+ (pinned via `rust-toolchain.toml`) and
+Requires Rust 1.100.1+ (pinned via `rust-toolchain.toml`) and
 [`just`](https://just.systems).
 
 ```sh
 just build-release   # binary lands in target/release/crt-query
 just build-musl      # Linux only: static binary in target/<cpu>-unknown-linux-musl/release/
-just verify          # fmt-check · lint · test · msrv · lint-scripts · doc — offline
+just verify          # fmt-check · lint · test · lint-scripts · doc — offline
 just verify-full     # adds cargo-audit + cargo-deny (needs network)
 ```
 

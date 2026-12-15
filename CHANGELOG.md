@@ -11,6 +11,11 @@ extracted from the matching section. No `v` prefix, ASCII hyphen.
 
 ## [Unreleased]
 
+### Changed
+
+- Building from source now requires Rust 1.100.1, the pinned toolchain. Older
+  compilers are no longer supported or tested.
+
 ## [0.7.1] - 2026-12-10
 
 ### Changed

@@ -29,7 +29,7 @@ points at what matters most.
 ## Gates
 
 ```sh
-just verify        # fmt-check · lint · test · msrv · lint-scripts · doc
+just verify        # fmt-check · lint · test · lint-scripts · doc
 just verify-full   # adds cargo-audit + cargo-deny; run it when Cargo.toml or Cargo.lock changes
 ```
 

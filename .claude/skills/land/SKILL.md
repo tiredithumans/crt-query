@@ -16,7 +16,7 @@ if a gate fails.
 - `git status --short` and `git log origin/main..HEAD --oneline`. Nothing to commit **and** nothing
   unpushed → report "nothing to land" and stop.
 - **Gate check:** if anything under `src/`, `Cargo.toml` or `Cargo.lock` changed, run `just verify`
-  (fmt-check · lint · test · msrv · lint-scripts · doc — every offline CI gate) and stop on
+  (fmt-check · lint · test · lint-scripts · doc — every offline CI gate) and stop on
   failure. If dependencies changed, run `just verify-full` instead: it adds `audit` and `deny`, the
   two gates that need network and that a dependency bump is most likely to break.
   Changes limited to docs, `.claude/` or `.github/` can skip verify — say so in the PR test plan.
@@ -50,7 +50,7 @@ Body follows `.github/PULL_REQUEST_TEMPLATE.md`: `## Summary` (what + why, bulle
 
 ## 4. Wait on CI, then merge + cleanup
 
-- Required checks: Test (ubuntu/macos/windows), MSRV, actionlint, cargo-audit, cargo-deny, CodeQL.
+- Required checks: Test (ubuntu/macos/windows), actionlint, cargo-audit, cargo-deny, CodeQL.
 - Watch with `gh pr checks <num> --watch`. For a long run, poll
   `gh pr view <num> --json statusCheckRollup` in a background loop (~45s between polls) so a
   multi-minute CI run does not burn a tool timeout.
