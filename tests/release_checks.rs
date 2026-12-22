@@ -681,3 +681,11 @@ fn notes_cut_short_by_a_link_definition_fail() {
     repo.finish_draft();
     fails_naming(&repo.verify_draft(), "the notes differ");
 }
+
+#[test]
+fn a_lower_version_than_the_published_one_is_not() {
+    let repo = Repo::new("lower");
+    repo.commit("v0.9.9");
+    let out = repo.check("deps-only.sh", "v0.9.9");
+    fails_naming(&out, "v0.9.9 is not newer than v1.0.0");
+}
