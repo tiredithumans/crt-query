@@ -1,8 +1,8 @@
 name: Release
 
 # Triggered by pushing an annotated `vX.Y.Z` tag: builds each target,
-# assembles SHA256SUMS, and publishes a DRAFT release — a human publishes it,
-# the only step that reaches users.
+# assembles SHA256SUMS, and leaves a DRAFT release. Publishing it is a separate
+# step, the only one that reaches users (.claude/skills/release §8).
 #
 # Publishing fires `release: published`, which runs the `tap` job at the
 # bottom. Two separate triggers on purpose: the formula is generated from
