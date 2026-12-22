@@ -459,12 +459,14 @@ every version it adds: `gh pr close <n>`.
   first stable release of that breaking version line (`-alpha`, `-beta` and
   `-rc` do not count; `https://crates.io/api/v1/crates/<name>` lists the dates,
   and an action's are its GitHub releases), whatever the PR's own age, since
-  Dependabot replaces the PR with each new version. Read the changelog
-  between the two versions, the crate's default features, `cargo tree -d`
-  before and after, and every place `src/` calls it. Then
-  `gh pr update-branch <n>`, wait for a fresh run of **every** check, and merge
-  when all are green. A call that has to change for it gets two mechanical
-  attempts. A comment the bump makes untrue is fixed in the same PR.
+  Dependabot replaces the PR with each new version. Read the changelog between
+  the two versions, the crate's default features, `cargo tree -d` before and
+  after, and every place `src/` calls it. Then `gh pr update-branch <n>`, wait
+  for a fresh run of **every** check, and merge when all are green. Something
+  here has to change for it, a call (two mechanical attempts) or a comment the
+  bump makes untrue: a run does not push to Dependabot's branch, so branch
+  `maint/bump-<name>` off it, commit the change there and land that as the run's
+  own PR. Dependabot closes its PR when `main` has the version.
 - **Breaking updates never taken unattended:** `tokio-postgres` and anything
   else that speaks to the database; a TLS or crypto crate; `chrono`, whose
   replacement is the owner's plan; anything that brings in a crate `deny.toml`
@@ -594,8 +596,9 @@ day.
 **Its day.** A draft that may go out and is not held gets a day, and the owner
 hears it by phone (§5): the first weekday at least three days from now, or the
 next weekday when it carries the fix for an advisory. Push first, and write the
-day into the issue only once the push was accepted. Not accepted: the draft has
-no day yet, the issue says so, and the next run tries again. Later runs copy the
+day into the issue only once the push was accepted, which the tool answers with
+"Mobile push requested". Any other answer: the draft has no day yet, the issue
+says so, and the next run tries again. Later runs copy the
 day and do not move it.
 
 **On that day, or the first run after it**, publish when all of these hold:
