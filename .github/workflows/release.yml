@@ -429,7 +429,7 @@ jobs:
           fi
           # Matched loosely above, rejected precisely here, so the failure can
           # name what it found. The tap serves stable releases only.
-          if ! printf '%s' "$FORMULA_TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if ! grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$FORMULA_TAG"; then
             echo "::error::formula points at $FORMULA_TAG, which is not a vX.Y.Z release; the tap serves stable releases only."
             exit 1
           fi
@@ -505,10 +505,13 @@ jobs:
           mkdir -p unpacked && tar xzf linux.tar.gz -C unpacked --strip-components=1
           bin=unpacked/crt-query
           # `test do`: the version Homebrew scans out of the URL, and the string
-          # the help assertion matches.
-          "$bin" --version
-          "$bin" --version | grep -qF "${TAG#v}"
-          "$bin" --help | grep -qF 'certificate-transparency'
+          # the help assertion matches. Captured first, not piped: `grep -q`
+          # leaves at its first match, and a binary still printing can then fail.
+          version=$("$bin" --version)
+          echo "$version"
+          grep -qF "${TAG#v}" <<< "$version"
+          help=$("$bin" --help)
+          grep -qF 'certificate-transparency' <<< "$help"
           # Only when the formula actually calls it: generate.sh omits the
           # completions block for releases older than `crt-query completions`.
           if grep -q 'generate_completions_from_executable' packaging/homebrew/crt-query.rb; then

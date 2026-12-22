@@ -60,8 +60,13 @@ jobs:
             # No usable base to diff against (e.g. a branch's first push) —
             # analyze rather than risk skipping real code.
             echo "code=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BASE" "${{ github.sha }}" \
-              | grep -qE '^(src/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|\.github/workflows/codeql\.yml$)'; then
+            exit 0
+          fi
+          # Not piped into grep: `grep -q` leaves at its first match, git then
+          # fails on a long list, and pipefail turned that into "no code
+          # changed", which skipped the analysis and still passed the check.
+          files=$(git diff --name-only "$BASE" "${{ github.sha }}")
+          if grep -qE '^(src/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|\.github/workflows/codeql\.yml$)' <<< "$files"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
