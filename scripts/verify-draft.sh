@@ -10,6 +10,9 @@
 # Every check reports, then the script exits 1 if any failed.
 set -euo pipefail
 
+# Either of these makes `gh` colour the JSON it writes to a file.
+unset CLICOLOR_FORCE GH_FORCE_TTY
+
 REPO="tiredithumans/crt-query"
 WORKFLOW=".github/workflows/release.yml"
 
@@ -17,8 +20,10 @@ tag="${1:-}"
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
     { echo "usage: scripts/verify-draft.sh vX.Y.Z" >&2; exit 2; }
 
+# The process id and the empty refmap keep two checks in one clone apart.
+refs="refs/verify-draft/$$"
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"; git update-ref -d "$refs/main"; git update-ref -d "$refs/tag"' EXIT
 failed=0
 ok() { echo "ok    $1"; }
 bad() { echo "FAIL  $1"; failed=1; }
@@ -28,14 +33,10 @@ bad() { echo "FAIL  $1"; failed=1; }
 
 # The tag and the branch as GitHub has them, by their full names: a local tag
 # could be on another commit, and a tag called `main` would win over the branch.
-# The process id keeps two checks in one clone apart.
-refs="refs/verify-draft/$$"
-git fetch --quiet --no-tags origin \
+git fetch --quiet --no-tags --refmap= origin \
     "+refs/heads/main:$refs/main" "+refs/tags/$tag:$refs/tag"
 commit=$(git rev-parse "$refs/tag^{commit}")
 main=$(git rev-parse "$refs/main")
-git update-ref -d "$refs/main"
-git update-ref -d "$refs/tag"
 if git merge-base --is-ancestor "$commit" "$main"; then
     ok "$tag is commit ${commit:0:9}, which is on main"
 else
@@ -44,27 +45,6 @@ fi
 
 version=$(git show "$commit:Cargo.toml" | sed -n 's/^version = "\(.*\)"/\1/p' | head -1)
 if [ "v$version" = "$tag" ]; then ok "Cargo.toml says $version"; else bad "Cargo.toml says $version"; fi
-
-# A push run is one that builds the files. Publishing starts another run on the
-# same tag, and that one builds nothing.
-run=$(gh run list -R "$REPO" --workflow release.yml --event push --branch "$tag" --limit 1 \
-    --json databaseId,status,conclusion,headSha \
-    --jq '.[] | "\(.databaseId) \(.status) \(.conclusion) \(.headSha)"')
-if [[ "$run" == *" completed success $commit" ]]; then
-    ok "build run ${run%% *} succeeded on that commit"
-else
-    bad "build run: ${run:-none found}"
-fi
-
-# A tag that was made twice has two, and the slower one would replace the files.
-going=$(gh run list -R "$REPO" --workflow release.yml --branch "$tag" --limit 100 \
-    --json databaseId,event,status \
-    --jq '.[] | select(.event != "release" and .status != "completed") | .databaseId')
-if [ -z "$going" ]; then
-    ok "no other build is going for this tag"
-else
-    bad "still building for this tag: run ${going//$'\n'/, }"
-fi
 
 # GitHub allows a draft and a published release on one tag, and `gh` then shows
 # only one of them.
@@ -88,7 +68,7 @@ fi
 git show "$commit:CHANGELOG.md" | awk -v v="$version" '
     $0 ~ "^## \\[" v "\\] - " { inside = 1; next }
     /^## \[/                  { inside = 0 }
-    /^\[[^]]+\]: /            { next }
+    /^\[[^]]+\]: +(https?:|<)/ { next }
     inside                    { print }
 ' > "$tmp/changelog"
 jq -r .body "$tmp/release.json" | tr -d '\r' > "$tmp/notes"
@@ -156,6 +136,26 @@ if [ "$attested" -gt 0 ] && [ "$attested" = "$(wc -l < "$tmp/expected" | tr -d '
     ok "all $attested files were built by $WORKFLOW from that commit"
 else
     bad "$attested files have a valid attestation"
+fi
+
+# Last, so that a build which started during the checks is seen. A push run is
+# one that builds the files. Publishing starts another run on the same tag, and
+# that one builds nothing. A tag that was made twice has two push runs, and the
+# slower one would replace the files.
+runs=$(gh run list -R "$REPO" --workflow release.yml --branch "$tag" --limit 100 \
+    --json databaseId,event,status,conclusion,headSha \
+    --jq '.[] | "\(.event) \(.databaseId) \(.status) \(.conclusion) \(.headSha)"')
+run=$(awk '$1 == "push" { print; exit }' <<< "$runs")
+if [[ "$run" == *" completed success $commit" ]]; then
+    ok "build run $(cut -d ' ' -f 2 <<< "$run") succeeded on that commit"
+else
+    bad "build run: ${run:-none found}"
+fi
+going=$(awk '$1 != "release" && $3 != "completed" { print $2 }' <<< "$runs")
+if [ -z "$going" ]; then
+    ok "no other build is going for this tag"
+else
+    bad "still building for this tag: run ${going//$'\n'/, }"
 fi
 
 if [ "$failed" = 0 ]; then echo "verify-draft OK: $tag"; else echo "verify-draft FAILED: $tag"; fi

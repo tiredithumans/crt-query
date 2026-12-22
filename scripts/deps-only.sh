@@ -1,120 +1,123 @@
 #!/usr/bin/env bash
-# Check that two releases differ only in their dependencies, by content and not
-# by commit title: a commit called "deps:" can still change what the tool does.
+# Check that a release differs from the latest published one only in its
+# dependencies, by content and not by commit title: a commit called "deps:" can
+# still change what the tool does.
 #
-#   scripts/deps-only.sh <published tag> <new tag>
+#   scripts/deps-only.sh vX.Y.Z
 #
 # Exits 0 when everything that changed is a dependency version or cannot reach
 # a user's machine, 1 with the reasons when not.
 set -euo pipefail
 
-version='^v[0-9]+\.[0-9]+\.[0-9]+$'
-[[ "${1:-}" =~ $version && "${2:-}" =~ $version ]] ||
-    { echo "usage: scripts/deps-only.sh <published tag> <new tag>" >&2; exit 2; }
+REPO="tiredithumans/crt-query"
+
+tag="${1:-}"
+[[ $# = 1 && "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+    { echo "usage: scripts/deps-only.sh vX.Y.Z" >&2; exit 2; }
+
+# Asked and not taken as an argument. Compared with a draft that was never
+# published, a release would pass without what that draft changed.
+published=$(gh release view -R "$REPO" --json tagName --jq .tagName)
+[ -n "$published" ] && [ "$published" != "$tag" ] ||
+    { echo "the latest published release is ${published:-unknown}" >&2; exit 2; }
 
 # The tags as GitHub has them. A local tag stays on its old commit when the
 # tag is deleted and made again elsewhere, and then this would check one
-# release while verify-draft.sh checks another.
-# The process id keeps two checks in one clone apart.
+# release while verify-draft.sh checks another. The process id and the empty
+# refmap keep two checks in one clone apart.
 refs="refs/deps-only/$$"
-git fetch --quiet --no-tags origin "+refs/tags/$1:$refs/old" "+refs/tags/$2:$refs/new"
+trap 'git update-ref -d "$refs/old"; git update-ref -d "$refs/new"' EXIT
+git fetch --quiet --no-tags --refmap= origin \
+    "+refs/tags/$published:$refs/old" "+refs/tags/$tag:$refs/new"
 old=$(git rev-parse "$refs/old^{commit}")
 new=$(git rev-parse "$refs/new^{commit}")
-git update-ref -d "$refs/old"
-git update-ref -d "$refs/new"
 
 failed=0
 bad() { echo "FAIL  $1"; failed=1; }
 
-git merge-base --is-ancestor "$old" "$new" || bad "$1 is not an ancestor of $2"
+git merge-base --is-ancestor "$old" "$new" || bad "$published is not an ancestor of $tag"
 
-# Cargo.toml with every version replaced by "*". Comments and blank lines go:
-# neither changes a build. Everything else has to be the same.
-manifest() {
-    git show "$1:Cargo.toml" | awk '
-        /^[[:space:]]*(#|$)/ { next }
-        /^\[/ { section = $0 }
-        section == "[package]" { sub(/^(version|rust-version) = "[^"]*"/, "VERSION") }
-        section ~ /dependencies\]$/ {
-            sub(/^[A-Za-z0-9_-]+ = "[^"]*"/, "& VERSION")
-            sub(/ = "[^"]*" VERSION/, " = VERSION")
-        }
-        # Also in a table of its own, [dependencies.NAME], where any other key
-        # could name a different crate.
-        section ~ /dependencies/ { sub(/version = "[^"]*"/, "version = VERSION") }
-        { print }
-    '
-}
-
-# rust-toolchain.toml without its version.
-toolchain() { git show "$1:rust-toolchain.toml" | sed 's/^channel = "[0-9.]*"$/channel = VERSION/'; }
-
-# release.yml without the pins: the action commits and the Rust version. Any
-# other line of it decides how the published files are made. Comments stay in:
-# inside a `run:` block a line that starts with # can be part of a command.
-workflow() {
-    git show "$1:.github/workflows/release.yml" | sed \
-        -e 's/\(uses: [A-Za-z0-9_./-]*\)@[0-9a-f]\{40\} # v\{0,1\}[0-9][0-9.]*$/\1@PIN/' \
-        -e 's/^\( *toolchain: \)[0-9.]*$/\1VERSION/'
-}
-
-# What starts a workflow ($2) and what it may write to. One that starts when a
-# release is published could still replace the files that were checked.
-powers() {
-    git show "$1:$2" | awk '
-        /^[[:space:]]*(#|$)/ { next }
-        { match($0, /^ */); depth = RLENGTH }
-        inside && depth <= start { inside = 0 }
-        /^on:|^ *permissions:/ && !inside { inside = 1; start = depth }
-        inside { print }
-    '
-}
-
-# $1: file, $2 and $3: what is left of it before and after.
-same() {
-    [ "$2" = "$3" ] && return
-    bad "$1 changed in more than its versions:"
-    diff <(echo "$2") <(echo "$3") || true
+# $1: commit, $2: file. Prints what is left of the file without its versions.
+# That has to be the same in both releases. A version is the only thing that may
+# change, so nothing here looks for a dangerous line: there are too many ways to
+# write one.
+rest() {
+    case "$2" in
+        # Comments and blank lines go too: in TOML neither changes a build.
+        Cargo.toml) git show "$1:$2" | awk '
+            /^[[:space:]]*(#|$)/ { next }
+            /^\[/ { section = $0 }
+            section == "[package]" { sub(/^(version|rust-version) = "[^"]*"/, "VERSION") }
+            section ~ /^\[(.*\.)?((dev|build)-)?dependencies\]$/ {
+                sub(/^[A-Za-z0-9_-]+ = "[^"]*"/, "& VERSION")
+                sub(/ = "[^"]*" VERSION/, " = VERSION")
+            }
+            # Also in a table of its own, [dependencies.NAME], where any other
+            # key could name a different crate.
+            section ~ /dependencies/ { sub(/version = "[^"]*"/, "version = VERSION") }
+            { print }
+        ' ;;
+        rust-toolchain.toml) git show "$1:$2" | sed -E \
+            -e 's/^channel = "[0-9]+\.[0-9]+\.[0-9]+"$/channel = VERSION/' ;;
+        # It makes the published files. Comments stay in: inside a `run:` block a
+        # line that starts with # can be part of a command.
+        .github/workflows/release.yml) git show "$1:$2" | sed -E \
+            -e 's/(uses: [A-Za-z0-9_./-]+)@[0-9a-f]{40} # v?[0-9][0-9.]*$/\1@PIN/' \
+            -e 's/^( *toolchain: )[0-9]+\.[0-9]+\.[0-9]+$/\1VERSION/' ;;
+        # The other workflows do not, but one with write access, or one that
+        # starts when a release is published, could replace the files after they
+        # were checked. They also name tools by version and checksum.
+        .github/workflows/*) git show "$1:$2" | sed -E \
+            -e 's/(uses: [A-Za-z0-9_./-]+)@[0-9a-f]{40} # [A-Za-z0-9.-]+$/\1@PIN/' \
+            -e 's/[0-9]+\.[0-9]+\.[0-9]+/VERSION/g' \
+            -e 's/[0-9a-f]{64}/CHECKSUM/g' ;;
+    esac
 }
 
 # Each result goes into a variable first, because `set -e` does not see a
 # command that fails inside an argument or inside `< <(...)`: a failed `git`
 # would leave nothing to compare, and nothing to compare would pass.
+same() {
+    local before after
+    if ! git cat-file -e "$old:$1" || ! git cat-file -e "$new:$1"; then
+        bad "$1 was added or removed"
+        return
+    fi 2> /dev/null
+    before=$(rest "$old" "$1")
+    after=$(rest "$new" "$1")
+    [ "$before" = "$after" ] && return
+    bad "$1 changed in more than its versions:"
+    diff <(echo "$before") <(echo "$after") || true
+}
+
 # `diff-tree`, because `diff` follows the git settings of the machine.
 files=$(git diff-tree -r --name-only --no-renames --ignore-submodules=none "$old" "$new")
 while IFS= read -r file; do
     case "$file" in
         '') ;;
-        Cargo.toml)
-            before=$(manifest "$old")
-            after=$(manifest "$new")
-            same "$file" "$before" "$after"
-            ;;
-        rust-toolchain.toml)
-            before=$(toolchain "$old")
-            after=$(toolchain "$new")
-            same "$file" "$before" "$after"
-            ;;
-        .github/workflows/release.yml)
-            before=$(workflow "$old")
-            after=$(workflow "$new")
-            same "$file" "$before" "$after"
-            ;;
-        .github/workflows/ci.yml | .github/workflows/codeql.yml | .github/workflows/dependabot-automerge.yml)
-            before=$(powers "$old" "$file")
-            after=$(powers "$new" "$file")
-            [ "$before" = "$after" ] || bad "$file changed what starts it or what it may write to"
-            ;;
-        # Another workflow or a local action could take part in the release.
-        # `scripts` holds these checks: whoever changes them reads the release.
-        .github/workflows/* | .github/actions/* | scripts/* | src/*) bad "$file changed" ;;
-        # Not part of the binary and not run by an install. The licences are
-        # not here, because they are in every archive.
-        Cargo.lock | *.md | deny.toml | .cargo/audit.toml | justfile | .gitignore) ;;
-        .github/* | .claude/* | tests/*) ;;
+        Cargo.toml | rust-toolchain.toml | .github/workflows/*) same "$file" ;;
+        # What decides whether a release is safe: whoever changes it reads the
+        # release. A new `ignore` for an advisory is one of these.
+        scripts/* | justfile | deny.toml | .cargo/audit.toml) bad "$file changed" ;;
+        # A text file here can be part of the program.
+        src/* | .github/actions/*) bad "$file changed" ;;
+        # Not part of the program and not run by an install. README.md is in
+        # every archive and passes on purpose. The licences do not.
+        Cargo.lock | *.md | .gitignore | .github/* | .claude/* | tests/*) ;;
         *) bad "$file changed" ;;
     esac
 done <<< "$files"
+
+# A pin that moves while its version stays the same is no update.
+pins() { git grep -hoE 'uses: [^ ]+@[0-9a-f]{40} # .+' "$1" -- ":(top).github/workflows"; }
+before=$(pins "$old")
+after=$(pins "$new")
+moved=$(sort -u <<< "$before"$'\n'"$after" | awk '
+    NF { split($2, pin, "@"); name = pin[1] " " $4 }
+    NF && name in commit && commit[name] != pin[2] { print name }
+    NF { commit[name] = pin[2] }
+')
+[ -z "$moved" ] || bad "another commit under the same version: ${moved//$'\n'/, }"
 
 # A dependency from anywhere but crates.io is not a version bump.
 sources=$(git show "$new:Cargo.lock" | sed -n '/^source/p' | sort -u)
@@ -122,5 +125,5 @@ sources=$(git show "$new:Cargo.lock" | sed -n '/^source/p' | sort -u)
     bad "Cargo.lock takes crates from: $sources"
 
 if [ "$failed" = 0 ]; then result=OK; else result=FAILED; fi
-echo "deps-only $result: $1 (${old:0:9}) to $2 (${new:0:9})"
+echo "deps-only $result: $published (${old:0:9}) to $tag (${new:0:9})"
 exit "$failed"

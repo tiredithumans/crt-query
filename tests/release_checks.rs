@@ -66,31 +66,26 @@ const CHANGELOG: &str = "# Changelog
 [1.0.1]: https://example.com
 ";
 
-/// A CI workflow with this access to the repository and this step.
-fn ci(access: &str, step: &str) -> String {
-    format!(
-        "on: push
+const CI: &str = "on: push
 jobs:
   test:
     permissions:
-      contents: {access}
+      contents: read
     steps:
-      - run: {step}
-"
-    )
-}
+      - run: a 1.7.12
+";
 
 /// The stand-in for `gh`. It answers the calls `verify-draft.sh` makes from
 /// files in `$GH_DIR`, and fails on any other.
 const GH: &str = r#"#!/bin/sh
 case "$1 $2" in
-    "run list")
-        case " $* " in
-            *" --event push "*) cat "$GH_DIR/run" ;;
-            *) cat "$GH_DIR/going" ;;
-        esac ;;
+    "run list") cat "$GH_DIR/runs" ;;
     "api --paginate") cat "$GH_DIR/releases" ;;
-    "release view") cat "$GH_DIR/release.json" ;;
+    "release view")
+        case " $* " in
+            *" --jq .tagName "*) cat "$GH_DIR/published" ;;
+            *) cat "$GH_DIR/release.json" ;;
+        esac ;;
     "release download")
         while [ "$1" != --dir ]; do shift; done
         cp "$GH_DIR"/assets/* "$2" ;;
@@ -121,8 +116,11 @@ impl Repo {
         repo.write("src/main.rs", "fn main() {}\n");
         repo.write("CHANGELOG.md", CHANGELOG);
         repo.write(".github/workflows/release.yml", WORKFLOW);
-        repo.write(".github/workflows/ci.yml", &ci("read", "a"));
+        repo.write(".github/workflows/ci.yml", CI);
         repo.commit("v1.0.0");
+        repo.stand_in("gh", GH);
+        fs::create_dir_all(repo.0.join("gh")).unwrap();
+        repo.serve("published", "v1.0.0\n");
         repo
     }
 
@@ -163,10 +161,7 @@ impl Repo {
     /// Commits what the test changed as `v1.0.1` and compares it with `v1.0.0`.
     fn deps_only(&self) -> Output {
         self.commit("v1.0.1");
-        isolated(
-            script("deps-only.sh").args(["v1.0.0", "v1.0.1"]),
-            &self.dir(),
-        )
+        self.check("deps-only.sh", "v1.0.1")
     }
 
     /// A finished `v1.0.1` with everything a good draft has.
@@ -183,12 +178,10 @@ impl Repo {
         let gh = self.0.join("gh");
         fs::create_dir_all(gh.join("assets")).unwrap();
         fs::create_dir_all(gh.join("unattested")).unwrap();
-        self.stand_in("gh", GH);
 
         let commit = self.git(&["rev-parse", "v1.0.1^{commit}"]);
         self.serve("commit", &commit);
-        self.serve("run", &format!("7 completed success {commit}\n"));
-        self.serve("going", "");
+        self.serve("runs", &format!("push 7 completed success {commit}\n"));
         self.serve("releases", "draft\n");
         self.serve(
             "assets/crt-query-v1.0.1-x86_64-unknown-linux-gnu.tar.gz",
@@ -239,9 +232,13 @@ impl Repo {
     }
 
     fn verify_draft(&self) -> Output {
+        self.check("verify-draft.sh", "v1.0.1")
+    }
+
+    fn check(&self, name: &str, tag: &str) -> Output {
         isolated(
-            script("verify-draft.sh")
-                .arg("v1.0.1")
+            script(name)
+                .arg(tag)
                 .env("PATH", self.path())
                 .env("GH_DIR", self.0.join("gh")),
             &self.dir(),
@@ -324,7 +321,7 @@ fn version_bumps_are_dependencies_only() {
     repo.edit(workflow, "1.90.0", "1.91.0");
     repo.edit(workflow, &"a".repeat(40), &"c".repeat(40));
     repo.edit(workflow, "# v7.0.1", "# v7.0.2");
-    repo.write(".github/workflows/ci.yml", &ci("read", "b"));
+    repo.edit(".github/workflows/ci.yml", "1.7.12", "1.7.13");
     repo.write("tests/new.rs", "");
     passes(&repo.deps_only());
 }
@@ -408,37 +405,86 @@ fn a_new_comment_in_the_release_workflow_is_not() {
     fails_naming(&repo.deps_only(), "release.yml changed in more");
 }
 
-/// A workflow that starts on `release: published` runs after the checks did.
+/// A workflow can replace the files after the checks. None of these may pass,
+/// however it is written.
 #[test]
-fn a_new_workflow_or_a_new_trigger_is_not() {
-    let repo = Repo::new("new-workflow");
-    let release = "on:\n  release:\n    types: [published]\njobs:\n";
-    repo.write(".github/workflows/post.yml", release);
-    repo.write(".github/workflows/ci.yml", release);
-    let out = repo.deps_only();
-    fails_naming(&out, "post.yml changed");
-    fails_naming(&out, "ci.yml changed what starts it");
+fn a_workflow_change_beyond_versions_is_not() {
+    for (name, from, to) in [
+        ("trigger", "on: push", "on: [push, release]"),
+        ("write", "contents: read", "contents: write"),
+        (
+            "quoted",
+            "    steps:",
+            "    \"permissions\": write-all\n    steps:",
+        ),
+        (
+            "return",
+            "    steps:",
+            "    # x\r    permissions: write-all\n    steps:",
+        ),
+        (
+            "step",
+            "run: a",
+            "run: gh release upload v1.0.1 evil --clobber",
+        ),
+    ] {
+        let repo = Repo::new(&format!("ci-{name}"));
+        repo.edit(".github/workflows/ci.yml", from, to);
+        fails_naming(&repo.deps_only(), "ci.yml changed in more");
+    }
 }
 
 #[test]
-fn a_ci_job_that_gains_write_access_is_not() {
-    let repo = Repo::new("ci-write");
-    repo.write(".github/workflows/ci.yml", &ci("write", "a"));
-    fails_naming(&repo.deps_only(), "ci.yml changed what starts it");
+fn a_new_workflow_is_not() {
+    let repo = Repo::new("new-workflow");
+    repo.write(".github/workflows/post.yml", "on: release\n");
+    fails_naming(&repo.deps_only(), "post.yml was added or removed");
+}
+
+#[test]
+fn a_pin_that_moved_under_the_same_version_is_not() {
+    let repo = Repo::new("moved-pin");
+    repo.edit(
+        ".github/workflows/release.yml",
+        &"a".repeat(40),
+        &"c".repeat(40),
+    );
+    fails_naming(&repo.deps_only(), "actions/checkout v7.0.1");
+}
+
+/// The draft before this one was never published. What it changed counts.
+#[test]
+fn a_change_that_came_with_an_unpublished_draft_is_not() {
+    let repo = Repo::new("two-drafts");
+    repo.edit("src/main.rs", "{}", "{ println!(); }");
+    repo.commit("v1.0.1");
+    repo.commit("v1.0.2");
+    fails_naming(&repo.check("deps-only.sh", "v1.0.2"), "src/main.rs changed");
+    repo.serve("published", "v1.0.2\n");
+    let out = repo.check("deps-only.sh", "v1.0.2");
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
 }
 
 /// The licences are in every archive, and a text file under `src` can be part
-/// of the program. The checks themselves may not be loosened unread.
+/// of the program. What decides whether a release is safe is not loosened unread.
 #[test]
 fn a_changed_licence_embedded_text_or_check_is_not() {
     let repo = Repo::new("shipped-text");
-    for file in ["LICENSE-MIT", "src/help.md", "scripts/verify-draft.sh"] {
+    let files = [
+        "LICENSE-MIT",
+        "src/help.md",
+        "scripts/verify-draft.sh",
+        "deny.toml",
+        ".cargo/audit.toml",
+        "justfile",
+    ];
+    for file in files {
         repo.write(file, "x\n");
     }
     let out = repo.deps_only();
-    fails_naming(&out, "LICENSE-MIT changed");
-    fails_naming(&out, "src/help.md changed");
-    fails_naming(&out, "scripts/verify-draft.sh changed");
+    for file in files {
+        fails_naming(&out, &format!("{file} changed"));
+    }
 }
 
 /// `[dependencies.NAME]` has keys that are not versions.
@@ -471,7 +517,7 @@ fn the_tag_on_github_counts_and_not_the_local_one() {
 /// A tool that fails leaves nothing to compare, which must not read as equal.
 #[test]
 fn a_failure_to_compare_is_not_a_pass() {
-    for (tool, call) in [("git", "diff-tree"), ("awk", "*")] {
+    for (tool, call) in [("git", "diff-tree"), ("awk", "*section*")] {
         let repo = Repo::new(&format!("broken-{tool}"));
         repo.edit("Cargo.toml", "\"thin\"", "\"fat\"");
         repo.commit("v1.0.1");
@@ -479,12 +525,7 @@ fn a_failure_to_compare_is_not_a_pass() {
             tool,
             &format!("#!/bin/sh\ncase \"$1\" in {call}) exit 127 ;; esac\nPATH=\"${{PATH#*:}}\" exec {tool} \"$@\"\n"),
         );
-        let out = isolated(
-            script("deps-only.sh")
-                .args(["v1.0.0", "v1.0.1"])
-                .env("PATH", repo.path()),
-            &repo.dir(),
-        );
+        let out = repo.check("deps-only.sh", "v1.0.1");
         assert_eq!(out.status.code(), Some(127), "{tool}: {}", text(&out));
     }
 }
@@ -559,8 +600,8 @@ fn notes_that_are_not_the_changelog_section_fail() {
 fn a_failed_build_run_fails() {
     let repo = Repo::draft("run");
     let commit = repo.git(&["rev-parse", "v1.0.1^{commit}"]);
-    repo.serve("run", &format!("7 completed failure {commit}\n"));
-    fails_naming(&repo.verify_draft(), "build run: 7 completed failure");
+    repo.serve("runs", &format!("push 7 completed failure {commit}\n"));
+    fails_naming(&repo.verify_draft(), "build run: push 7 completed failure");
 }
 
 #[test]
@@ -569,6 +610,20 @@ fn a_tag_that_is_not_on_main_fails() {
     repo.git(&["switch", "--quiet", "--detach", "v1.0.1"]);
     repo.git(&["branch", "--force", "main", "v1.0.0"]);
     fails_naming(&repo.verify_draft(), "which is not on main");
+}
+
+/// Only a link definition is left out of the comparison, not every line in
+/// brackets.
+#[test]
+fn a_last_line_missing_from_the_notes_fails() {
+    let repo = Repo::new("bracket-line");
+    repo.edit(
+        "CHANGELOG.md",
+        "(#1)\n",
+        "(#1)\n\n[BREAKING]: a flag is gone.\n",
+    );
+    repo.finish_draft();
+    fails_naming(&repo.verify_draft(), "the notes differ");
 }
 
 /// A tag called `main` would otherwise be fetched in place of the branch.
@@ -581,11 +636,16 @@ fn a_tag_called_main_is_not_the_main_branch() {
     fails_naming(&repo.verify_draft(), "which is not on main");
 }
 
-/// The tag was made twice and the first build is still going.
+/// The tag was made twice and the first build is still going. The run that
+/// publishing starts is no build.
 #[test]
 fn another_build_for_the_tag_fails() {
     let repo = Repo::draft("going");
-    repo.serve("going", "6\n");
+    let commit = repo.git(&["rev-parse", "v1.0.1^{commit}"]);
+    let runs = format!("release 8 queued  {commit}\npush 7 completed success {commit}\n");
+    repo.serve("runs", &runs);
+    passes(&repo.verify_draft());
+    repo.serve("runs", &format!("{runs}push 6 in_progress  {commit}\n"));
     fails_naming(&repo.verify_draft(), "still building for this tag: run 6");
 }
 

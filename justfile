@@ -148,9 +148,9 @@ verify-draft TAG:
 
 # Fails on anything that could change what the tool does, whatever the commit
 # titles say.
-# Check that two releases differ only in dependency versions.
-deps-only PUBLISHED TAG:
-    ./scripts/deps-only.sh {{PUBLISHED}} {{TAG}}
+# Check that a release differs from the latest published one only in dependency versions.
+deps-only TAG:
+    ./scripts/deps-only.sh {{TAG}}
 
 # Everything the release skill checks before cutting a tag.
 release-check: verify-full
