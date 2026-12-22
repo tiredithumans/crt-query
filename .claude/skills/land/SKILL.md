@@ -51,9 +51,12 @@ Body follows `.github/PULL_REQUEST_TEMPLATE.md`: `## Summary` (what + why, bulle
 ## 4. Wait on CI, then merge + cleanup
 
 - Required checks: Test (ubuntu/macos/windows), actionlint, cargo-audit, cargo-deny, CodeQL.
-- Watch with `gh pr checks <num> --watch`. For a long run, poll
+- Watch with `gh pr checks <num> --watch`, starting about a minute after the PR is opened: before the
+  checks exist it exits 1 with "no checks reported". For a long run, poll
   `gh pr view <num> --json statusCheckRollup` in a background loop (~45s between polls) so a
   multi-minute CI run does not burn a tool timeout.
+- A job that comes back `cancelled` with the annotation "not acquired by Runner" never ran: GitHub had
+  no macOS machine for it. `gh run rerun <run> --failed` and wait again, up to three times.
 - If branch protection marks the branch behind: `gh pr update-branch <num>`, then re-wait — that
   starts a fresh CI cycle.
 - Before merging, check `gh pr list --base <branch>`: deleting a branch another open PR is based on
