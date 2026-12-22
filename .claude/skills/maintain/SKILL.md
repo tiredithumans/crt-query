@@ -46,9 +46,12 @@ for users that the request did not mention.
   merge within minutes, before any run reads them, and the first build here
   would run their build scripts. So before it: `cargo fetch --locked`, then §2's
   build-script read on
-  `git diff <main's commit in the last report>..origin/main -- Cargo.lock`, for
-  every crate a run's own PR has not already read. Not clean: build nothing
-  today and cut no release; "Needs you" with the crate and what stopped it.
+  `git diff <the last report's "Locks read to" commit>..origin/main -- Cargo.lock`,
+  for every crate a run's own PR has not already read. Not clean: build nothing
+  and cut no release, today and on every later run, until the owner says the
+  crate is fine or `main` no longer holds that version; "Needs you" with the
+  crate and what stopped it. When `main` moves during the run, read again before
+  building what it brought.
 - `gh auth status --active` shows `tiredithumans`, logged in. Logged out, or
   another account active: the report cannot be written either, so say so in the
   phone push, change nothing (not the active account either) and stop.
@@ -523,7 +526,9 @@ gh issue list --state open --author tiredithumans --search 'Maintenance status i
 gh issue edit <n> --body-file <file>
 ```
 
-- the date and `main`'s commit;
+- the date, `main`'s commit, and `Locks read to <commit>`: the last commit of
+  `main` whose locks passed §0's read. It stays where it was when that read was
+  not clean. A report without the line: its `main` commit;
 - **Needs you** — only what the owner can act on today, or a deadline inside 14
   days, one line each with what to say or click: a draft waiting ("publish
   vX.Y.Z", after the `release` skill's §7 checks), a `feat` release that is
