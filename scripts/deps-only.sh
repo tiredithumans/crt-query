@@ -36,6 +36,9 @@ failed=0
 bad() { echo "FAIL  $1"; failed=1; }
 
 git merge-base --is-ancestor "$old" "$new" || bad "$published is not an ancestor of $tag"
+# `latest`, which every installer asks for, must never go back to a lower version.
+[ "$(printf '%s\n' "$published" "$tag" | sort -V | tail -1)" = "$tag" ] ||
+    bad "$tag is not newer than $published"
 
 # $1: commit, $2: file. Prints what is left of the file without its versions.
 # That has to be the same in both releases. A version is the only thing that may
