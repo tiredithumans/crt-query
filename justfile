@@ -68,7 +68,7 @@ check:
 
 # They are piped into a shell by people who have not read them, so they get a
 # gate like everything else.
-# Lint gate for install.sh, install.ps1 and packaging/homebrew/generate.sh.
+# Lint gate for install.sh, install.ps1 and the scripts in packaging/homebrew and scripts.
 lint-scripts:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -79,6 +79,7 @@ lint-scripts:
     # install.sh must stay POSIX: it runs under whatever /bin/sh a machine has.
     shellcheck --shell=sh install.sh
     shellcheck packaging/homebrew/generate.sh
+    shellcheck scripts/deps-only.sh scripts/verify-draft.sh
     command -v pwsh >/dev/null || {
         echo "pwsh not found (brew install powershell / see aka.ms/powershell)" >&2
         exit 1
@@ -139,6 +140,17 @@ version:
 # Generate the Homebrew formula from a release (default: latest), for inspection. See packaging/homebrew/README.md.
 homebrew-formula VERSION="":
     ./packaging/homebrew/generate.sh {{VERSION}}
+
+# Works on a published release too. Downloads every file; changes nothing.
+# Check that a draft holds exactly what its tag built: files, checksums, notes, attestations.
+verify-draft TAG:
+    ./scripts/verify-draft.sh {{TAG}}
+
+# Fails on anything that could change what the tool does, whatever the commit
+# titles say.
+# Check that a release differs from the latest published one only in dependency versions.
+deps-only TAG:
+    ./scripts/deps-only.sh {{TAG}}
 
 # Everything the release skill checks before cutting a tag.
 release-check: verify-full

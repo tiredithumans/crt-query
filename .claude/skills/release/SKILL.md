@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut and publish a release — bump the version, sync the lockfile, finalize CHANGELOG.md [Unreleased] → [X.Y.Z], release PR, tag the merge commit, verify the draft's binaries and checksums, publish on human sign-off. Use when the user says "release", "cut a release", "bump version", or asks to publish a new version.
+description: Cut and publish a release — bump the version, sync the lockfile, finalize CHANGELOG.md [Unreleased] → [X.Y.Z], release PR, tag the merge commit, verify the draft's binaries and checksums, publish on human sign-off (the maintenance run has its own rule for its dependency-only drafts). Use when the user says "release", "cut a release", "bump version", or asks to publish a new version.
 argument-hint: "[bump type: patch, minor, major]"
 ---
 
@@ -8,7 +8,8 @@ argument-hint: "[bump type: patch, minor, major]"
 
 The pipeline: release PR onto `main` → annotated `vX.Y.Z` tag on the **merge commit** →
 `.github/workflows/release.yml` builds eight target binaries and assembles a **draft** release with
-`SHA256SUMS` → a human publishes it. Publishing is the only step that reaches users.
+`SHA256SUMS` → a human publishes it, or the maintenance run does when nothing but dependencies
+and the pinned Rust version changed. Publishing is the only step that reaches users.
 
 `main` is protected — never commit to it directly; everything lands via the release PR.
 
@@ -83,36 +84,17 @@ The tag push triggers `release.yml`: `guard` (tag ↔ manifest ↔ changelog) �
 ## 7. Verify the draft
 
 ```sh
-gh release view vX.Y.Z --json isDraft,assets
+just verify-draft vX.Y.Z               # about half a minute; prints ok or FAIL for each check
 ```
 
-Expect nine assets, eight archives plus `SHA256SUMS` — the count follows the build matrix in
-`release.yml`, so update this list when that changes:
-
-- `crt-query-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz`
-- `crt-query-vX.Y.Z-aarch64-unknown-linux-gnu.tar.gz`
-- `crt-query-vX.Y.Z-x86_64-unknown-linux-musl.tar.gz`
-- `crt-query-vX.Y.Z-aarch64-unknown-linux-musl.tar.gz`
-- `crt-query-vX.Y.Z-aarch64-apple-darwin.tar.gz`
-- `crt-query-vX.Y.Z-x86_64-apple-darwin.tar.gz`
-- `crt-query-vX.Y.Z-x86_64-pc-windows-msvc.zip`
-- `crt-query-vX.Y.Z-aarch64-pc-windows-msvc.zip`
-- `SHA256SUMS`
-
-Sanity-check the notes rendered on the draft against `CHANGELOG.md`, and confirm `SHA256SUMS` lists
-every archive. Download one archive and run the binary's `--version` if anything looks off.
-
-Since v0.4.0 every archive also carries a build-provenance attestation. Check one:
-
-```sh
-gh attestation verify <archive> --repo tiredithumans/crt-query
-```
-
-It prints nothing when stdout is not a terminal, so read the **exit code**, not the output. If you
-want to be sure the check is live rather than vacuous, run it against a wrong `--repo` and confirm
-that fails.
+It checks the draft against the tag: the build run, the exact set of files (one archive for each
+target in `release.yml`'s matrix, plus `SHA256SUMS`), every checksum, the build-provenance attestation
+of every file, and the notes against `CHANGELOG.md`. Any `FAIL` means the draft is not published.
 
 ## 8. Publish — ONLY on explicit human instruction
+
+The one exception is the maintenance run's own dependency-only draft, under the "Publish" rule in
+`.claude/skills/maintain` §4.
 
 ```sh
 gh release edit vX.Y.Z --draft=false --latest
@@ -129,7 +111,7 @@ regenerates the formula from the published `SHA256SUMS`, verifies it, and pushes
 that reaches `brew install` users, so check it actually ran:
 
 ```sh
-gh run list --workflow=release.yml --limit 3       # expect an "Update Homebrew tap" run on publish
+gh run list --workflow=release.yml --event release --branch vX.Y.Z --limit 1   # wait until it is there and completed
 gh api repos/tiredithumans/homebrew-tap/contents/Formula/crt-query.rb -q .content \
   | base64 -d | grep -m1 'url "'                   # should name the version just published
 ```
@@ -176,7 +158,7 @@ release: v0.2.0 (minor)
 ✅ version bumped (Cargo.toml) · lockfile synced
 ✅ CHANGELOG [Unreleased] → [0.2.0] - 2026-09-02
 ✅ verify-full green · PR #NN merged · tagged v0.2.0 on <merge-sha>
-✅ draft verified: 8 archives + SHA256SUMS, notes match the changelog
+✅ draft verified (just verify-draft)
 
 ⏸ awaiting human sign-off, then:
    gh release edit v0.2.0 --draft=false --latest

@@ -16,8 +16,8 @@ version and components automatically on first build. [`just`](https://just.syste
 is the task runner — `just --list` shows everything available. You can run the
 underlying `cargo` commands directly, but the recipes are what CI runs.
 
-`lint-scripts` checks `install.sh`, `install.ps1` and
-`packaging/homebrew/generate.sh`, so it needs
+`lint-scripts` checks `install.sh`, `install.ps1`,
+`packaging/homebrew/generate.sh` and the scripts in `scripts/`, so it needs
 [`shellcheck`](https://www.shellcheck.net) and
 [`pwsh`](https://aka.ms/powershell) on PATH (`brew install shellcheck
 powershell`, or the equivalent for your package manager). Both are preinstalled
