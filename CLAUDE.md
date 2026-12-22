@@ -58,5 +58,5 @@ them all. Clippy runs with `-D warnings`, rustdoc with `-D warnings`.
 - `install.sh`, `install.ps1`, `packaging/homebrew/generate.sh` and
   `.github/workflows/release.yml` make up the release channel.
 - `.claude/skills/release` cuts a release; `.claude/skills/land` lands a change
-  on `main` through a PR; `.claude/skills/maintain` is the unattended weekly
+  on `main` through a PR; `.claude/skills/maintain` is the unattended weekday
   dependency and toolchain run, which never publishes a release.
