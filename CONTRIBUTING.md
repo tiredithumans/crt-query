@@ -64,10 +64,11 @@ each entry links to.
   Scripts that check for `2` need updating. (#14)
 ```
 
-Dependabot's patch and minor PRs auto-merge once every required check passes
-(`.github/workflows/dependabot-automerge.yml`); semver-major bumps wait for a
-manual review and merge. If one falls behind `main` and Dependabot has not
-rebased it, comment `@dependabot rebase` rather than pressing "Update branch".
+Dependabot's compatible PRs auto-merge once every required check passes
+(`.github/workflows/dependabot-automerge.yml`); breaking bumps, a 0.x minor
+included, wait until they are 30 days old and someone has read them. If one
+falls behind `main`, the weekday maintenance run brings it up to date
+(`.claude/skills/maintain`).
 
 ## Testing against crt.sh
 

@@ -10,6 +10,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # These merge by themselves once CI passes, and one of them runs in the
+    # release job with write access. A week gives a hijacked release time to
+    # be caught upstream; before this, one merged at three days old (#85).
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: ci
     groups:
@@ -23,10 +28,18 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # The same week the maintenance run waits (.claude/skills/maintain §2).
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: deps
     open-pull-requests-limit: 10
     groups:
-      # Patch-level bumps are noise individually and useful in aggregate.
-      patch:
-        update-types: ["patch"]
+      # Compatible bumps are noise individually and useful in aggregate. The
+      # group also marks them as safe to auto-merge: a breaking 0.x bump, which
+      # Dependabot calls "minor", arrives on its own (dependabot-automerge.yml).
+      # tokio-postgres stays out: even its patch releases can move the crypto
+      # crates under it to a breaking version, so a reader sees it first.
+      minor-patch:
+        update-types: ["minor", "patch"]
+        exclude-patterns: ["tokio-postgres"]

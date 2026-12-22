@@ -3,18 +3,20 @@ name: Dependabot auto-merge
 # Dependabot's weekly patch and minor bumps were merged by hand every time,
 # although the required checks already decide whether they are safe. This
 # turns on GitHub's auto-merge for them, so each one lands by itself once all
-# required checks on main's branch protection pass. Semver-major bumps can
-# break the API we build against, so they still wait for a human.
+# required checks on main's branch protection pass. Breaking bumps can break
+# the API we build against, so they wait for a reader (the maintenance run or a
+# human).
 #
 # `pull_request`, never `pull_request_target`: the PR's own code must never
 # run with a write token. A Dependabot-triggered run gets a read-only
 # GITHUB_TOKEN unless the job asks for more, which is why the job does.
 #
 # Branch protection requires PRs to be up to date, so when two Dependabot PRs
-# arrive together the second falls behind once the first merges. Dependabot
-# rebases its own PRs; do not press "Update branch", because Dependabot stops
-# managing a PR anyone else has pushed to. `@dependabot rebase` is the manual
-# nudge.
+# arrive together the second falls behind once the first merges, and Dependabot
+# only comes back to it at its next weekly run. The maintenance run updates a
+# green one that is behind (.claude/skills/maintain §3). Dependabot stops
+# managing a branch someone else has pushed to, which only matters if that PR
+# then fails; `@dependabot recreate` hands it back.
 
 on:
   pull_request:
@@ -25,7 +27,12 @@ permissions: {}
 jobs:
   automerge:
     name: Enable auto-merge
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'tiredithumans/crt-query'
+    # Not on a draft: the maintenance run makes a PR it stopped a draft, and this
+    # runs again at every push Dependabot makes to it.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      !github.event.pull_request.draft &&
+      github.repository == 'tiredithumans/crt-query'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -34,7 +41,13 @@ jobs:
     steps:
       - id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-      - if: steps.meta.outputs.update-type != 'version-update:semver-major'
+      # Dependabot calls 0.12 -> 0.13 "minor", but for Cargo that is a breaking
+      # bump. dependabot.yml's groups take only compatible updates, so a PR
+      # outside a group is a breaking one, or a type Dependabot could not tell.
+      - if: >-
+          steps.meta.outputs.dependency-group != '' &&
+          (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
+          steps.meta.outputs.update-type == 'version-update:semver-patch')
         # The URL goes through env rather than ${{ }} in the script, so no
         # PR-controlled text is ever spliced into shell.
         run: gh pr merge --auto --squash "$PR_URL"
