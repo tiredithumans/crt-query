@@ -42,6 +42,11 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # The macOS leg is not a required check. GitHub is short of Macs and cancels a job
+  # that gets none after about 15 minutes, and as a required check that blocked
+  # merges: 16 of 228 tries got no Mac, and none that got one failed. It still runs
+  # everywhere, a failure still stops a merge (.claude/skills/land §4), and a release
+  # waits for it before its tag (.claude/skills/release §5).
   test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

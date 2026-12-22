@@ -63,7 +63,14 @@ gh pr create --base main --title "chore: release vX.Y.Z" --body …
 Run `verify-full`, not `verify`: the release re-runs the RustSec scan against this exact lockfile,
 so catching a fresh advisory locally saves a whole cut cycle.
 
-## 5. Wait for the required checks, merge
+## 5. Wait for every check, macOS too, then merge
+
+`Test (macos-latest)` is not required to merge other PRs, but it is for this one: after the tag,
+`release.yml` builds for two Mac targets, and a break found there costs a re-cut. Branch protection
+wants an up-to-date branch, so the job ran on the files the tag will hold. `cancelled` with the
+annotation "not acquired by Runner" means that GitHub had no Mac for it: `gh run rerun <run> --failed`
+and wait again, up to three times. Still none: do not merge, and ask the owner whether to try later
+or to release without that check.
 
 Watch with `gh pr checks <num> --watch`, or poll `gh pr view <num> --json statusCheckRollup` in a
 background loop (~45s apart). If the branch goes behind, `gh pr update-branch <num>` and re-wait.

@@ -149,9 +149,13 @@ When every job on that list says "not acquired by Runner", nothing failed:
 
 - on `main`: `gh run rerun <id> --failed` once, do not wait, and carry on. It
   does not count as red;
-- on this run's PR, a Dependabot PR or the release build: re-run and wait, up
-  to three tries ten minutes apart. Without a green macOS check nothing merges;
-  leave the PR open, and the next run finishes it.
+- on this run's PR or a Dependabot PR: nothing to do. `Test (macos-latest)` is
+  not a required check, and while it waits for a machine or never got one it is
+  neither red nor pending for any rule here. When it ran and failed, the PR is
+  red like any other;
+- on a `release/*` PR, a breaking bump (§3) and the release build: re-run and
+  wait, up to three tries ten minutes apart. Neither PR merges without a green
+  macOS check; leave it open, and the next run finishes it.
 
 ### Repairing a red `main`
 
@@ -429,7 +433,8 @@ for §1 its commit's title, or with several crates
 ignore. The body lists what moved, what was held and why. Start watching the
 checks a minute after the PR is opened: before that, `gh pr checks` finds none
 and fails. Unattended, there is no merging past a check that is red, pending or
-absent: leave the PR open and report it. After the merge the `land` skill's
+absent (§0 says when the macOS job is none of these): leave the PR open and
+report it. After the merge the `land` skill's
 cleanup applies to the maintenance clone too, with its `-d`/`-D` rule.
 
 **Dependabot's PRs.** Read `gh pr diff <n>` before doing anything to one: §2's
@@ -462,11 +467,11 @@ every version it adds: `gh pr close <n>`.
   Dependabot replaces the PR with each new version. Read the changelog between
   the two versions, the crate's default features, `cargo tree -d` before and
   after, and every place `src/` calls it. Then `gh pr update-branch <n>`, wait
-  for a fresh run of **every** check, and merge when all are green. Something
-  here has to change for it, a call (two mechanical attempts) or a comment the
-  bump makes untrue: a run does not push to Dependabot's branch, so branch
-  `maint/bump-<name>` off it, commit the change there and land that as the run's
-  own PR. Dependabot closes its PR when `main` has the version.
+  for a fresh run of **every** check, macOS too, and merge when all are green.
+  Something here has to change for it, a call (two mechanical attempts) or a
+  comment the bump makes untrue: a run does not push to Dependabot's branch, so
+  branch `maint/bump-<name>` off it, commit the change there and land that as
+  the run's own PR. Dependabot closes its PR when `main` has the version.
 - **Breaking updates never taken unattended:** `tokio-postgres` and anything
   else that speaks to the database; a TLS or crypto crate; `chrono`, whose
   replacement is the owner's plan; anything that brings in a crate `deny.toml`
