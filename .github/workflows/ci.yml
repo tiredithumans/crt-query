@@ -67,7 +67,7 @@ jobs:
           toolchain: 1.100.1
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: just
       - name: Formatting
@@ -130,7 +130,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: just
       # shellcheck and pwsh are both preinstalled on the ubuntu runner image,
@@ -177,7 +177,7 @@ jobs:
       # below documents: a CLI refactor can change flags under the gate and
       # flip it red or green for reasons that have nothing to do with any
       # advisory. Bump it deliberately, alongside a lockfile change.
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: just,cargo-audit@0.23.0
       - name: Audit
@@ -194,7 +194,7 @@ jobs:
       # License policy, crate sources and bans; config in deny.toml. Version-
       # pinned rather than @latest because cargo-deny's 0.20 CLI refactor
       # changed flag handling without warning.
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: just,cargo-deny@0.22.3
       - name: Deny
