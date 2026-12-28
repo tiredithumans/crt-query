@@ -6,6 +6,9 @@
 # Local Claude Code overrides (the skills in .claude/skills/ ARE committed)
 .claude/settings.local.json
 
+# Worktrees Claude Code works in, the maintenance run's among them
+.claude/worktrees/
+
 # The Homebrew formula is generated, and the tap it is published to is the only
 # copy anyone installs from. release.yml's `tap` job regenerates it in CI and
 # pushes it to tiredithumans/homebrew-tap, never back here, so a committed copy

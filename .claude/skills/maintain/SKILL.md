@@ -28,7 +28,7 @@ executes the binary it built: no `just run`, no `crt-query search`, no
 `check-update`. The only hosts it reaches are GitHub, crates.io, the RustSec
 database and static.rust-lang.org.
 
-**Work the owner asks for in this clone** ("fix that", "take it") is landed with
+**Work the owner asks for in a maintenance session** ("fix that", "take it") is landed with
 the `land` skill as soon as its gate passes, without asking again; then the
 status issue is rewritten, and a crate version the owner said to take, or called
 fine, goes on its **Accepted** list (§5) before the work starts. Ask only when
@@ -36,15 +36,34 @@ the finished change does something for users that the request did not mention.
 
 ## 0. Whether to run
 
-- A scheduled run belongs in the maintenance clone
-  (`~/Projects/tiredithumans/crt-query-maint`). In any other checkout a dirty
-  tree or a branch other than `main` is someone's work: stop and say so.
-- **In the clone, a dirty tree or a branch other than `main`** is either
-  another session or a run that died. Newest change under 3 hours old: another
-  session is working, so stop and say so. Older: commit what is there to
-  `maint/parked-<date>`, do not push it, name it once in the report, and go on.
-- `git switch main`; `git pull --ff-only`; `git fetch --prune`. If the pull
-  moved this file, read it again before going on.
+- **A run works in a git worktree of its own**, `.claude/worktrees/maintain`
+  inside the owner's checkout (`~/Projects/tiredithumans/crt-query`), and never
+  in the checkout around it. That one may be on any branch and full of
+  unfinished work, which is no reason to stop and nothing to report. From the
+  checkout's root:
+
+  ```
+  git fetch --prune
+  git worktree list
+  git worktree add --detach .claude/worktrees/maintain origin/main
+  ```
+
+  Then `cd` into it, run everything below from there, and read this file again
+  from there: the checkout's copy can be an old one.
+- **The worktree already exists.** It is either another session or a run that
+  died. Newest change in it, or newest commit on its `HEAD`, under 3 hours old:
+  another session is working, so stop and say so. Older: commit what is not
+  committed to `maint/parked-<date>`, do not push it, name it once in the
+  report, then `git switch --detach origin/main` there and go on.
+- **There is no local `main` to use.** Git lets one worktree at a time have a
+  branch checked out, and `main` is the owner's. Where this file or another
+  skill says to switch to `main`, check it out or pull it, do
+  `git fetch --prune` and `git switch --detach origin/main` instead; a new
+  branch starts from `origin/main`.
+- **Branches are shared with the owner's checkout.** A run commits to, renames
+  or deletes only the `maint/*` branches and the `release/*` branch that a run
+  made. Every other local branch, and the stash, is the owner's, also when its
+  remote is gone.
 - `gh auth status --active` shows `tiredithumans`, logged in. Logged out, or
   another account active: the report cannot be written either, so say so in the
   phone push, change nothing (not the active account either) and stop.
@@ -93,7 +112,11 @@ the finished change does something for users that the request did not mention.
 - **A `release/*` PR** is finished only when its body has the line
   `Cut-by: maintain`, which a run writes when it opens one. Any other is the
   owner's: one line under "Needs you", and cut nothing.
-- **A local `maint/*` or `release/*` branch with no PR.** Nothing in
+- **A local `release/*` branch** that never had a PR
+  (`gh pr list --head <branch> --state all`) may be the owner's: one line under
+  "Needs you", and cut nothing. It is not renamed, reused or deleted. One whose
+  PR was merged or closed means nothing here.
+- **A local `maint/*` branch with no PR.** Nothing in
   `git log origin/main..<branch>`: `git branch -d`. One the last report lists as
   waiting (§2) is used again: `git merge origin/main`, then gate it. Any other,
   or one that conflicts: rename it to `maint/parked-<date>-<name>`, name it once
@@ -120,9 +143,8 @@ the finished change does something for users that the request did not mention.
   line under "Needs you" naming it, and the run goes on without what depended on
   it: a read that could not be made is not clean, a gate that could not run is
   not green.
-- With `--dry-run`: `git fetch --prune` but no `git switch` and no `git pull`;
-  a clone behind `origin/main` is said first, because the scans then read an
-  older lock. Run the read-only commands, print what each step would do and the
+- With `--dry-run`: the worktree is made and removed as in any run; one that
+  already exists is left alone, and the dry run stops there. Run the read-only commands, print what each step would do and the
   report itself, and change no file: `cargo update` gets `--dry-run` too, and
   nothing is parked, branched, pushed, merged, tagged, released, published,
   re-run, edited or sent to the phone.
@@ -434,8 +456,15 @@ ignore. The body lists what moved, what was held and why. Start watching the
 checks a minute after the PR is opened: before that, `gh pr checks` finds none
 and fails. Unattended, there is no merging past a check that is red, pending or
 absent (§0 says when the macOS job is none of these): leave the PR open and
-report it. After the merge the `land` skill's
-cleanup applies to the maintenance clone too, with its `-d`/`-D` rule.
+report it.
+
+Before a merge, `git switch --detach origin/main`: `gh` deletes the local branch
+too, and from the branch itself it would first try to check out `main`, which
+the owner's checkout holds. When `gh` complains after merging, ask
+`gh pr view <n> --json state` before anything else; `MERGED` stands, and a local
+branch it left behind is named in the report. Of the `land` skill's cleanup only
+the fetch and `git worktree prune` apply here: the branches it would sweep up
+are the owner's.
 
 **Dependabot's PRs.** Read `gh pr diff <n>` before doing anything to one: §2's
 stop list and its build-script read apply to it, and every version it adds is at
@@ -623,7 +652,7 @@ today leave the day as it is, and the next run asks again. Any other check that
 says no takes the day away for good: "Needs you" says which, and what would
 help. That is "publish vX.Y.Z" only when the owner's word is enough.
 
-Then, in the clone, this command and no other form of it:
+Then, in the worktree, this command and no other form of it:
 
 ```
 gh release edit vX.Y.Z --draft=false --latest
@@ -690,10 +719,22 @@ already reported is not pushed twice.
 A push that was not accepted is said in the report's first line. A run with
 nothing to land still rewrites the issue: its date is the proof the run
 happened. A run that stopped early for another session changes nothing in the
-clone, but still adds one dated line on top of the issue saying why.
+worktree, but still adds one dated line on top of the issue saying why.
+
+Last of all, leave the worktree and remove it, from the checkout's root:
+
+```
+git worktree remove .claude/worktrees/maintain
+```
+
+It refuses when something in there is not committed. Then look at what it is and
+park it as in §0; never `--force`. A branch that waits (§2) stays a branch and
+needs no worktree.
 
 ## Never
 
+- In the owner's checkout around the worktree: no switch, pull, merge, commit,
+  stash, reset or clean, and no edit to a file.
 - `gh release edit` in any form but §4's one command, publishing what §4
   does not allow, `gh release delete`, moving or deleting a tag.
 - Checking out, building or merging a PR from a fork or from anyone but the
