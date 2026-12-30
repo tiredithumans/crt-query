@@ -39,6 +39,13 @@ the finished change does something for users that the request did not mention.
 - A scheduled run belongs in the maintenance clone
   (`~/crt-query-maint` on crt-query-dev). In any other checkout a dirty
   tree or a branch other than `main` is someone's work: stop and say so.
+- **A session started from the project opens in a worktree of the clone**,
+  under its `.claude/worktrees/`. It works in the clone all the same: start
+  every command with `cd ~/crt-query-maint && `, and do not use `git -C` for
+  anything that writes, because the clone's block rules match a command by how
+  it begins. The worktree it opened in, and the branch that came with it, are
+  left alone. A session whose repository is not the clone or a worktree of it
+  changes nothing and says so.
 - **In the clone, a dirty tree or a branch other than `main`** is either
   another session or a run that died. Newest change under 3 hours old: another
   session is working, so stop and say so. Older: commit what is there to
