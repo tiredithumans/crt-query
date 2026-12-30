@@ -37,7 +37,7 @@ the finished change does something for users that the request did not mention.
 ## 0. Whether to run
 
 - A scheduled run belongs in the maintenance clone
-  (`~/Projects/tiredithumans/crt-query-maint`). In any other checkout a dirty
+  (`~/crt-query-maint` on crt-query-dev). In any other checkout a dirty
   tree or a branch other than `main` is someone's work: stop and say so.
 - **In the clone, a dirty tree or a branch other than `main`** is either
   another session or a run that died. Newest change under 3 hours old: another
@@ -256,10 +256,11 @@ deleted by the run that notices.
 ## 2. Refresh — once a week, from Monday
 
 ```
-git log origin/main -1 --since="$(date -v-mon +%F) 00:00" --grep='^chore(deps): refresh lockfile' --format=%cs
+git log origin/main -1 --since="$(date -d "$(($(date +%u) - 1)) days ago" +%F) 00:00" --grep='^chore(deps): refresh lockfile' --format=%cs
 ```
 
-prints a date when this week's is done: skip to §3. Dependabot's own PRs are
+prints a date when this week's is done: skip to §3. (That is GNU `date`; a Mac
+needs `date -v-mon +%F` for this week's Monday.) Dependabot's own PRs are
 not refreshes; they carry other subjects. A stuck refresh PR (§0) ends this
 week's refresh as well. The first run of a later week closes it
 (`gh pr close <n> --delete-branch`) and starts again from `origin/main`.
@@ -336,7 +337,7 @@ the one `main` has. A crate it brings in is not covered: when that one is held,
 so is the first, and the line names both ("say: take <crate> <version> with <new
 crate> <version>").
 
-**Build scripts and new crates** run on this Mac before any check does.
+**Build scripts and new crates** run on this machine before any check does.
 `cargo fetch --locked` unpacks the sources without running them, and
 
 ```
@@ -395,7 +396,11 @@ release: raising the pinned compiler is a patch (§4).
 The SHA comes from
 `gh api repos/dtolnay/rust-toolchain/commits/<version> --jq .sha`; that ref can
 lag a patch release by weeks, and when it does not exist,
-or the newest stable is too young, the next refresh tries again. Afterwards
+or the newest stable is too young, the next refresh tries again. The new
+compiler also has to be on this machine: when `rustup` cannot write its folder
+(`test -w "$(rustup show home)"`) and `rustup toolchain list` does not have the
+version, move no file and put "install Rust <version> on crt-query-dev" under
+"Needs you". Afterwards
 
 ```
 git grep -n -F '<old version>' -- ':!Cargo.lock' ':!CHANGELOG.md'
